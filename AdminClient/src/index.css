@@ -523,7 +523,9 @@ figcaption {
 }
 
 .player-actions a,
-.player-actions .sleep-btn {
+.player-actions .sleep-btn,
+.player-actions .airplay-btn,
+.player-actions .cast-btn {
   color: white;
   background: none;
   border: none;
@@ -539,6 +541,11 @@ figcaption {
 .fullscreen .controls button:hover svg,
 .fullscreen .controls .sleep-btn:hover svg {
   stroke-width: 3px;
+}
+
+.player-actions .airplay-btn:hover svg,
+.player-actions .cast-btn:hover svg {
+  opacity: 0.7;
 }
 
 .player-actions svg,
@@ -1888,7 +1895,7 @@ tr.row-even.quick-edit textarea {
   padding-bottom: 4px;
 }
 
-button:not(.link,.icon,.search-clear,.heart-btn,.sleep-btn) {
+button:not(.link,.icon,.search-clear,.heart-btn,.sleep-btn,.airplay-btn,.cast-btn) {
   border-radius: 0.25rem; /* 2px */
   background-color: var(--button-submit-background-color);
   border: 1px solid var(--table-border-color);

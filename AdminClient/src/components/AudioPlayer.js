@@ -3,12 +3,14 @@
  */
 
 import React, { useState, useImperativeHandle, forwardRef, useRef, useEffect } from 'react';
-import { useSelector } from 'react-redux';
+import { useSelector, useDispatch } from 'react-redux';
+import { fetchQueuePlaylist } from '../store/queueSlice';
 import { Link } from 'react-router-dom';
 import FeatherIcon from 'feather-icons-react';
 import { useUniqueId } from '../utils/appUtils';
 import { resolveCoverImageURL } from '../utils/queueUtils';
 import SleepTimerButton from './SleepTimerButton';
+import CastSender from '../utils/castSender';
 import config from '../config/config';
 import brand from '../brand/brand';
 
@@ -18,8 +20,27 @@ const staleThreshold = config.stream.staleThreshold;
 const streamURL = config.stream.url;
 const fadeSeconds = config.sleepTimer.fadeSeconds;
 
+// absolute cover URL, since the Cast device can't resolve a relative one
+const absoluteURL = (url) => {
+  if (!url) return null;
+  return url.startsWith('http') ? url : `${brand.siteUrl}${url}`;
+};
+
 // shared channel name for cross-tab coordination
 const CHANNEL_NAME = 'driftconditions-player';
+
+// Cast and AirPlay icons — same paths as the mobile app (MobileApp/src/modals/MoreModal.js)
+const CastIcon = () => (
+  <svg viewBox="0 0 24 24" width={20} height={20} fill="currentColor">
+    <path d="M0 18.5455v3.2727h3.2727c0-1.811-1.4618-3.2727-3.2727-3.2727zm0-4.3637v2.1818c3.011 0 5.4545 2.4437 5.4545 5.4546h2.1819c0-4.2218-3.4146-7.6364-7.6364-7.6364zm0-4.3636V12c5.4218 0 9.8182 4.3964 9.8182 9.8182H12c0-6.6327-5.3782-12-12-12zm21.8182-7.6364H2.1818C.9818 2.1818 0 3.1636 0 4.3636v3.2728h2.1818V4.3636h19.6364v15.2728h-7.6364v2.1818h7.6364c1.2 0 2.1818-.9818 2.1818-2.1818V4.3636c0-1.2-.9818-2.1818-2.1818-2.1818Z" />
+  </svg>
+);
+
+const AirPlayIcon = () => (
+  <svg viewBox="0 0 24 24" width={20} height={20} fill="currentColor">
+    <path d="M3.412 1.32c-1.178 0-1.584.122-2.031.366A2.449 2.449 0 00.365 2.7C.122 3.148 0 3.553 0 4.771v9.137c0 1.178.122 1.585.365 2.031.244.447.57.772 1.016 1.016.406.244.813.365 2.031.365h2.72l1.138-1.34H3.006c-.325.041-.69-.001-1.016-.164-.203-.08-.366-.283-.488-.486-.122-.325-.203-.65-.162-1.016V4.406c-.04-.325 0-.69.162-1.015.081-.203.285-.365.488-.487.325-.122.65-.204 1.016-.164h17.867c.325-.04.69.002 1.016.164.203.082.364.284.486.487.122.324.203.65.162 1.015v9.95c.04.324 0 .69-.162 1.015-.081.203-.283.365-.486.486-.325.122-.65.203-1.016.163h-4.264l1.137 1.341 2.803-.04c1.218 0 1.623-.122 2.07-.366a2.449 2.449 0 001.016-1.016c.243-.406.365-.813.365-2.03V4.77c0-1.218-.122-1.623-.365-2.07a2.449 2.449 0 00-1.016-1.015c-.447-.244-.852-.366-2.07-.366H3.412zm8.451 12.198a.501.501 0 00-.37.187l-7.106 8.162a.465.465 0 00-.123.326.47.47 0 00.488.487h14.293c.122 0 .245-.04.326-.121.203-.163.204-.489.041-.692l-7.107-8.162-.041-.04a.594.594 0 00-.4-.147z" />
+  </svg>
+);
 
 /**
  * AudioPlayer component to play and manage an audio stream.
@@ -33,6 +54,11 @@ const CHANNEL_NAME = 'driftconditions-player';
  */
 const AudioPlayer = forwardRef(({ showBar, isPlaying, setIsPlaying, togglePlayer, sleepTimerEnd, setSleepTimerEnd }, ref) => {
   const [playerKey, setPlayerKey] = useState(0);
+  const [airPlayAvailable, setAirPlayAvailable] = useState(false);
+  const [castState, setCastState] = useState({ available: false, connected: false });
+  const castRef = useRef(null);            // CastSender instance
+  const castConnectedRef = useRef(false);  // true while audio belongs to the Cast device
+  const castChangeRef = useRef(null);      // latest handler, so the SDK never calls a stale one
   const audioRef = useRef(null);
   const uniqueId = useUniqueId();
 
@@ -230,6 +256,76 @@ const AudioPlayer = forwardRef(({ showBar, isPlaying, setIsPlaying, togglePlayer
     };
   }, [uniqueId, setIsPlaying]);
 
+  // AirPlay: WebKit-only. Listen for route availability so the button only
+  // shows when there's actually something to AirPlay to (Safari convention).
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el || typeof el.webkitShowPlaybackTargetPicker !== 'function') return;
+    const handleAvailabilityChange = (event) => {
+      setAirPlayAvailable(event.availability === 'available');
+    };
+    el.addEventListener('webkitplaybacktargetavailabilitychanged', handleAvailabilityChange);
+    return () => el.removeEventListener('webkitplaybacktargetavailabilitychanged', handleAvailabilityChange);
+  }, [playerKey]);
+
+  const handleAirPlay = () => {
+    audioRef.current?.webkitShowPlaybackTargetPicker?.();
+  };
+
+  // Cast: what the device should show for the current mix
+  const castMetadata = () => ({
+    coverImage: absoluteURL(resolveCoverImageURL(currentMix?.coverImage)),
+    tracks: (currentMix?.playlist ?? []).map(clip => clip.title || clip.filename).filter(Boolean),
+  });
+
+  // Cast: move the audio to the device on connect, release it on disconnect
+  castChangeRef.current = ({ available, connected, resumed }) => {
+    setCastState({ available, connected });
+    if (connected === castConnectedRef.current) return;
+    castConnectedRef.current = connected;
+    if (!connected) {
+      setIsPlaying(false);
+      return;
+    }
+    const wasPlaying = isActivePlayerRef.current;
+    isActivePlayerRef.current = false;
+    silenceLocal();
+    if (resumed) {
+      // rejoined after a page reload: the device is already loaded
+      setIsPlaying(castRef.current.isPlaying());
+      return;
+    }
+    setIsPlaying(wasPlaying);
+    castRef.current.load({ autoplay: wasPlaying, ...castMetadata() });
+  };
+
+  useEffect(() => {
+    const sender = new CastSender({
+      ...config.cast,
+      streamURL,
+      contentType: config.stream.contentType,
+      title: brand.name,
+      onChange: (state) => castChangeRef.current(state),
+    });
+    castRef.current = sender;
+    sender.init();
+    return () => sender.dispose();
+  }, []);
+
+  useEffect(() => {
+    if (castState.connected) castRef.current.sendMetadata(castMetadata());
+  }, [currentMix?.mixID, castState.connected]);
+
+  // Cast: check for new mixes ourselves, so the device stays current on any page
+  const dispatch = useDispatch();
+  useEffect(() => {
+    if (!castState.connected) return;
+    const check = () => dispatch(fetchQueuePlaylist());
+    check();
+    const id = setInterval(check, config.cast.queueCheckSeconds * 1000);
+    return () => clearInterval(id);
+  }, [castState.connected, dispatch]);
+
   // sleep timer: fade out over the last fadeSeconds, then stop.
   // Uses a Web Worker for the tick so the interval isn't throttled in background tabs
   // (e.g. screen locked) — workers run at full speed regardless of tab visibility.
@@ -251,6 +347,7 @@ const AudioPlayer = forwardRef(({ showBar, isPlaying, setIsPlaying, togglePlayer
         stoppedAtRef.current = Date.now();
         channelRef.current?.postMessage({ type: 'stop', id: uniqueId, stoppedAt: stoppedAtRef.current });
         silenceLocal();
+        if (castConnectedRef.current) castRef.current.stop();
       } else if (secsLeft <= fadeSeconds) {
         if (audioRef.current) audioRef.current.volume = secsLeft / fadeSeconds;
       }
@@ -260,8 +357,17 @@ const AudioPlayer = forwardRef(({ showBar, isPlaying, setIsPlaying, togglePlayer
 
   // expose play and pause to parent (RootLayout via togglePlayer)
   useImperativeHandle(ref, () => ({
-    play: () => playStream(),
+    play: () => {
+      if (!castConnectedRef.current) return playStream();
+      setIsPlaying(true);
+      castRef.current.load({ autoplay: true, ...castMetadata() });
+    },
     pause: () => {
+      if (castConnectedRef.current) {
+        setIsPlaying(false);
+        castRef.current.stop();
+        return;
+      }
       // broadcast stop intent first, then silence local audio
       isActivePlayerRef.current = false;
       setIsPlaying(false);
@@ -284,6 +390,20 @@ const AudioPlayer = forwardRef(({ showBar, isPlaying, setIsPlaying, togglePlayer
           </div>
         </div>
         <div className="player-actions">
+          {castState.available && (
+            <button
+              className="cast-btn"
+              title={castState.connected ? 'Stop casting' : 'Cast'}
+              onClick={() => castRef.current.requestSession()}
+            >
+              <CastIcon />
+            </button>
+          )}
+          {airPlayAvailable && (
+            <button className="airplay-btn" title="AirPlay" onClick={handleAirPlay}>
+              <AirPlayIcon />
+            </button>
+          )}
           <Link to="/fullscreen"><FeatherIcon icon="maximize" /></Link>
           <SleepTimerButton sleepTimerEnd={sleepTimerEnd} setSleepTimerEnd={setSleepTimerEnd} isPlaying={isPlaying} onPlay={togglePlayer} />
         </div>

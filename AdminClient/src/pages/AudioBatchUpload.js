@@ -6,7 +6,6 @@ import { useState, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import { audioUpload } from '../store/audioSlice';
-import Waiting from '../utils/appUtils';
 import { zoomies } from 'ldrs';
 
 import { setClassificationFormOptions, formatClassificationForDB, generateTitle, isAllowedFileType } from '../utils/formatUtils';
