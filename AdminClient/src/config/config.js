@@ -83,6 +83,13 @@ const config = {
     url: 'https://usa14.fastcast4u.com/proxy/wmodes?mp=/1',
     restartTime: 5000,
     staleThreshold: 5000,  // ms since stop after which buffer is considered stale
+    contentType: 'audio/mpeg',  // MIME type of the stream, told to Cast devices
+  },
+  cast: {
+    receiverAppId: '2BC05BE5',  // registered Google Cast receiver; decides what the device shows
+    namespace: 'urn:x-cast:org.driftconditions.app',  // must match public/cast/receiver.js
+    sdkURL: 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1',
+    subtitle: 'Live Stream',    // second line shown by the Cast device
   },
   sleepTimer: {
     fadeSeconds: 30,           // seconds over which audio fades out before stopping

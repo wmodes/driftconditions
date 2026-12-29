@@ -7,6 +7,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- **Cast and AirPlay buttons in the web player** — Cast (Chrome) sends the live stream, cover and track titles to the existing custom receiver; play/pause and the sleep timer control the device. AirPlay (Safari) opens the system device picker and shows only when a receiver is available. New settings: `stream.contentType` and the `cast` block in `AdminClient/src/config/config.js`. [upstream]
+
 ### Fixed
 - **Batch upload page import** — removed an unused, wrong default import of `Waiting` that stopped the client from compiling. [upstream]
 
