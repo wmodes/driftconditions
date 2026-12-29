@@ -7,6 +7,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- **Site name on the Cast screen** — the TV page shows the name and title font a sender supplies, so sites sharing this receiver each show their own. A sender that sends neither keeps "DriftConditions" in Rubik Distressed. Originated on river-voices.
+
 ---
 
 ## [2026-11-17]

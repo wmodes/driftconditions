@@ -21,6 +21,7 @@ const playerManager = context.getPlayerManager();
 const coverEl       = document.getElementById('cover');
 const placeholderEl = document.getElementById('cover-placeholder');
 const trackListEl   = document.getElementById('track-list');
+const appNameEl     = document.getElementById('app-name');
 const bgLayers      = [document.getElementById('bg-a'), document.getElementById('bg-b')];
 let activeBgIdx     = 0;
 
@@ -64,6 +65,32 @@ function updateUI({ coverImage, tracks }) {
   }
 }
 
+/**
+ * Shows the sending site's name in its own title font, so one receiver can
+ * serve several sites. A sender that supplies neither leaves the page's
+ * default name and font.
+ *
+ * @param {object} [brand]
+ * @param {string} [brand.appName]  - Site name to display.
+ * @param {string} [brand.nameFont] - Google Fonts family for that name.
+ */
+function showBrand({ appName, nameFont } = {}) {
+  if (appName) {
+    appNameEl.textContent = appName;
+    document.title = appName;
+  }
+  if (!nameFont) return;
+  if (!/^[A-Za-z0-9 ]+$/.test(nameFont)) {
+    console.warn('Ignoring invalid name font from sender');
+    return;
+  }
+  const link = document.createElement('link');
+  link.rel  = 'stylesheet';
+  link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(nameFont)}&display=swap`;
+  document.head.appendChild(link);
+  appNameEl.style.fontFamily = `'${nameFont}', serif`;
+}
+
 // Receive metadata updates from the iOS sender without reloading the stream.
 // Expected shape: { coverImage, tracks }
 context.addCustomMessageListener(NAMESPACE, (event) => {
@@ -80,6 +107,7 @@ playerManager.setMessageInterceptor(
     request.media.contentType = 'audio/mpeg';
     request.media.streamType  = cast.framework.messages.StreamType.LIVE;
     request.media.duration    = -1; // required for live streams per Cast SDK docs
+    showBrand(request.media.customData || undefined);
     if (request.media.metadata) {
       updateUI({
         coverImage: request.media.metadata.images?.[0]?.url,
