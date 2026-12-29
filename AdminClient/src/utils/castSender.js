@@ -19,6 +19,7 @@ class CastSender {
    * @param {string} options.contentType - MIME type of the stream.
    * @param {string} options.title - Title shown by the device.
    * @param {string} options.subtitle - Subtitle shown by the device.
+   * @param {string} options.nameFont - Google Fonts family for the title on the device.
    * @param {function} options.onChange - Called with {available, connected, resumed}.
    */
   constructor(options) {
@@ -98,13 +99,14 @@ class CastSender {
    */
   async load({ autoplay, coverImage, tracks }) {
     if (!this.session) return;
-    const { streamURL, contentType, title, subtitle } = this.options;
+    const { streamURL, contentType, title, subtitle, nameFont } = this.options;
     const media = new chrome.cast.media.MediaInfo(streamURL, contentType);
     media.streamType = chrome.cast.media.StreamType.LIVE;
     media.metadata = new chrome.cast.media.GenericMediaMetadata();
     media.metadata.title = title;
     media.metadata.subtitle = subtitle;
     media.metadata.images = coverImage ? [new chrome.cast.Image(coverImage)] : [];
+    media.customData = { appName: title, nameFont };
     const request = new chrome.cast.media.LoadRequest(media);
     request.autoplay = autoplay;
     try {

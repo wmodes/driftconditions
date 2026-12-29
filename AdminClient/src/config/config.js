@@ -90,6 +90,7 @@ const config = {
     namespace: 'urn:x-cast:org.driftconditions.app',  // must match public/cast/receiver.js
     sdkURL: 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1',
     subtitle: 'Live Stream',    // second line shown by the Cast device
+    nameFont: 'Rubik Distressed',// Google Fonts family for the site name on the TV
   },
   sleepTimer: {
     fadeSeconds: 30,           // seconds over which audio fades out before stopping
