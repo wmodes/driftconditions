@@ -7,6 +7,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **Batch upload page import** — removed an unused, wrong default import of `Waiting` that stopped the client from compiling. [upstream]
+
 ---
 
 ## [2026-11-17]
