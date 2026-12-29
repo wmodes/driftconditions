@@ -20,11 +20,14 @@ class CastSender {
    * @param {string} options.title - Title shown by the device.
    * @param {string} options.subtitle - Subtitle shown by the device.
    * @param {string} options.nameFont - Google Fonts family for the title on the device.
+   * @param {number} options.sendRetries - Extra tries for a failed metadata send.
+   * @param {number} options.sendRetryDelayMs - Wait between those tries.
    * @param {function} options.onChange - Called with {available, connected, resumed}.
    */
   constructor(options) {
     this.options = options;
     this.context = null;
+    this.latestMetadata = null;
   }
 
   /** Load the SDK (once per page) and start watching for devices and sessions. */
@@ -131,9 +134,30 @@ class CastSender {
     return playerState === 'PLAYING' || playerState === 'BUFFERING';
   }
 
+  /**
+   * Push the current mix's cover and clip titles to the device. The channel
+   * can lag behind the session, so a failed send is retried (as the mobile app
+   * does), unless newer metadata has replaced it in the meantime.
+   * @param {Object} metadata
+   * @param {string|null} metadata.coverImage - Absolute cover image URL.
+   * @param {string[]} metadata.tracks - Clip titles in the current mix.
+   */
   sendMetadata({ coverImage, tracks }) {
-    this.session?.sendMessage(this.options.namespace, { coverImage, tracks })
-      .catch((error) => console.warn('Cast metadata error:', error));
+    this.latestMetadata = { coverImage, tracks };
+    this.trySend(this.latestMetadata, this.options.sendRetries);
+  }
+
+  async trySend(metadata, retriesLeft) {
+    if (metadata !== this.latestMetadata || !this.session) return;
+    try {
+      await this.session.sendMessage(this.options.namespace, metadata);
+    } catch (error) {
+      if (retriesLeft <= 0) {
+        console.warn('Cast metadata error:', error);
+        return;
+      }
+      setTimeout(() => this.trySend(metadata, retriesLeft - 1), this.options.sendRetryDelayMs);
+    }
   }
 }
 

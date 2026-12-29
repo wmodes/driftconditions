@@ -3,7 +3,8 @@
  */
 
 import React, { useState, useImperativeHandle, forwardRef, useRef, useEffect } from 'react';
-import { useSelector } from 'react-redux';
+import { useSelector, useDispatch } from 'react-redux';
+import { fetchQueuePlaylist } from '../store/queueSlice';
 import { Link } from 'react-router-dom';
 import FeatherIcon from 'feather-icons-react';
 import { useUniqueId } from '../utils/appUtils';
@@ -274,7 +275,7 @@ const AudioPlayer = forwardRef(({ showBar, isPlaying, setIsPlaying, togglePlayer
   // Cast: what the device should show for the current mix
   const castMetadata = () => ({
     coverImage: absoluteURL(resolveCoverImageURL(currentMix?.coverImage)),
-    tracks: (currentMix?.playlist ?? []).map(clip => clip.title).filter(Boolean),
+    tracks: (currentMix?.playlist ?? []).map(clip => clip.title || clip.filename).filter(Boolean),
   });
 
   // Cast: move the audio to the device on connect, release it on disconnect
@@ -313,7 +314,17 @@ const AudioPlayer = forwardRef(({ showBar, isPlaying, setIsPlaying, togglePlayer
 
   useEffect(() => {
     if (castState.connected) castRef.current.sendMetadata(castMetadata());
-  }, [currentMix?.mixID]);
+  }, [currentMix?.mixID, castState.connected]);
+
+  // Cast: check for new mixes ourselves, so the device stays current on any page
+  const dispatch = useDispatch();
+  useEffect(() => {
+    if (!castState.connected) return;
+    const check = () => dispatch(fetchQueuePlaylist());
+    check();
+    const id = setInterval(check, config.cast.queueCheckSeconds * 1000);
+    return () => clearInterval(id);
+  }, [castState.connected, dispatch]);
 
   // sleep timer: fade out over the last fadeSeconds, then stop.
   // Uses a Web Worker for the tick so the interval isn't throttled in background tabs

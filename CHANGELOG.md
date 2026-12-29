@@ -12,6 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Site name on the Cast screen** — the TV page shows the name and title font the player sends (new setting `cast.nameFont`), so sites sharing one receiver each show their own. A sender that sends neither keeps the page's default. [upstream]
 
 ### Fixed
+- **Cast screen not updating** — following the mobile app, the web player now checks for new mixes itself while casting, retries a failed send to the TV, sends again after rejoining a session, and lists a clip by filename when it has no title. New settings: `cast.queueCheckSeconds`, `cast.sendRetries`, `cast.sendRetryDelayMs`. [upstream]
 - **Batch upload page import** — removed an unused, wrong default import of `Waiting` that stopped the client from compiling. [upstream]
 
 ---

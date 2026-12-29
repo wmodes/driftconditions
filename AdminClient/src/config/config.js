@@ -90,6 +90,9 @@ const config = {
     namespace: 'urn:x-cast:org.driftconditions.app',  // must match public/cast/receiver.js
     sdkURL: 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1',
     subtitle: 'Live Stream',    // second line shown by the Cast device
+    queueCheckSeconds: 30,      // how often to look for a new mix while casting; higher = TV lags more
+    sendRetries: 5,             // extra tries if the TV doesn't accept new track info; 0 = try once
+    sendRetryDelayMs: 500,      // wait between those tries
     nameFont: 'Rubik Distressed',// Google Fonts family for the site name on the TV
   },
   sleepTimer: {
